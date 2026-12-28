@@ -54,6 +54,11 @@ func main() {
 	fl.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	fl.Parse(args)
 
+	if msg := leftoverError(cmd, fl.Args()); msg != "" {
+		fmt.Fprintln(os.Stderr, msg)
+		os.Exit(2)
+	}
+
 	home, err := os.UserHomeDir()
 	if err != nil {
 		fatal(err)
@@ -79,6 +84,20 @@ func main() {
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n%s", cmd, usage)
 		os.Exit(2)
 	}
+}
+
+func leftoverError(cmd string, rest []string) string {
+	if len(rest) == 0 {
+		return ""
+	}
+	msg := fmt.Sprintf("agentleak %s: unknown argument %q", cmd, rest[0])
+	switch cmd {
+	case "scan", "fix", "serve":
+		return msg + " (to scan a file or folder, use --path)"
+	case "sources", "rules":
+		return msg
+	}
+	return ""
 }
 
 func runScan(home string, extra []string, asJSON bool) int {
