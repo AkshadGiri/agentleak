@@ -179,6 +179,8 @@ The agents' own login files (`auth.json`, `.credentials.json`, `oauth_creds.json
 
 **Encoded secrets.** `scan` also finds a secret inside a base64 string: text that a fixed-prefix token rule matches after decoding, such as `kubectl get secret -o yaml` output or a Basic auth header. Both the standard alphabet (`+`, `/`) and the URL-safe alphabet (`-`, `_`) work, with or without padding. Decoding stops after one level. A candidate up to 64 KiB (65536 bytes) is read; a longer one is skipped whole, so a fragment of it is never reported. The report names the decoded rule and masks its value like any other finding. `fix` replaces the whole encoded string with `[REDACTED:<rule>]`, so a JSON line stays valid. `scan`, `fix` and the Claude Code plugin all use this.
 
+**Rotation guidance.** Provider-specific rules include an optional `rotate_url`: the text report prints the provider's revocation or rotation guide, `scan --json` includes it when present, and the local dashboard links to it under **What to do**. Generic findings (private keys, database passwords and kubeconfig credentials) have no provider link. Follow your provider's instructions for the particular credential type; redacting a log does not revoke a key. See the [provider guide sources](docs/rotation-links.md).
+
 **Accuracy.** Rules favour precision. Placeholders such as `your-key-here`, `example`, `xxxx` and `<token>` are ignored, and a key glued to other text doesn't match. On the author's 318 MB of real logs, every other string that looked like a key prefix (base64 image data containing `AKIA`, documentation placeholders, the rules' own source) was left alone.
 
 ## WSL
@@ -198,7 +200,7 @@ On Windows, agentleak also checks the agents' folders in your WSL distributions,
 - `scan`, `sources`, `rules` and the dashboard's report are read-only.
 - Logs in UTF-8 and in UTF-16 (what `>` writes in Windows PowerShell 5.1) are read, with or without a byte order mark. `fix` keeps the encoding and doesn't add a mark. It leaves a log with invalid UTF-16 alone and says so.
 - `fix` writes each file through a temporary file and an atomic rename, so an interrupted run never leaves a half-written log. Ctrl+C removes the temporary file, says how many files were finished and exits with status 1 (2 if a file had failed). Unchanged files are not touched. If an agent writes to a log while it is being redacted, `fix` leaves that log alone and says so.
-- Files written in the last 2 minutes are skipped, because a running agent may still be appending. Close the agent and run again, or pass `--force`.
+- Files written in the last 2 minutes are skipped, because a running agent may still be appending. Close the agent and run again, or pass `--force`. The dashboard lists the skipped files and offers **Redact anyway**.
 - Redacted values become `[REDACTED:github-token]` and similar. JSON transcripts stay valid, so agents can still open old sessions.
 - Secrets are always masked in output: the first 6 and last 4 characters of values of 20 characters or more, and only the first 2 characters and the length of shorter ones.
 - The dashboard listens on loopback only. Every API call needs the random token in the printed URL and a loopback `Host` header, so other websites open in your browser can't read findings or trigger a redaction.
